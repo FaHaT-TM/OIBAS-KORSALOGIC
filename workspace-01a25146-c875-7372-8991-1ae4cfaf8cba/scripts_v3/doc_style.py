@@ -41,10 +41,10 @@ STUDENT_SHORT = "Ситников А. Д."
 
 
 # ---------------------------------------------------------------------------
-# Очистка метаданных OOXML (docProps) — без следов генераторов
+# Очистка служебных полей OOXML (docProps)
 # ---------------------------------------------------------------------------
 def scrub_ooxml_metadata(path: Path) -> None:
-    """Очищает служебные поля docProps/core.xml и docProps/app.xml в .docx/.xlsx/.pptx."""
+    """Приводит служебные поля docProps/core.xml и docProps/app.xml к стандартному виду."""
     if not path.exists() or path.suffix.lower() not in {".docx", ".xlsx", ".pptx"}:
         return
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -240,7 +240,7 @@ def configure_student_doc(doc: Document, code: str, title_short: str, *,
 
 def create_student_doc(code: str, version: str, date_str: str, title: str,
                        filename: str, subtitle: str = "") -> Document:
-    """Создаёт новый .docx со стандартной шапкой и таблицей метаданных (для qa_check.py)."""
+    """Создаёт новый .docx со стандартной шапкой и таблицей реквизитов."""
     doc = Document()
     configure_student_doc(doc, code, title)
 
@@ -261,7 +261,7 @@ def create_student_doc(code: str, version: str, date_str: str, title: str,
         r_s = p_s.add_run(subtitle)
         set_run_font(r_s, size=11, italic=True, color=COLOR_MUTE)
 
-    # Таблица 0: метаданные документа (строго совместима с qa_check.py)
+    # Таблица 0: реквизиты документа
     meta_rows = [
         ("Код / редакция", f"{code} · {version} · {date_str}"),
         ("Организация / проект", PROJECT_LINE),
