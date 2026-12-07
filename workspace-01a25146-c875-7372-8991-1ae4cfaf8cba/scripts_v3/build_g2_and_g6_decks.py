@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Генерация презентаций и речей к защите:
-1) Обновлённая презентация и доклад рубежа G2 (этапы 1–9) в едином спокойном студенческом стиле.
+1) Обновлённые презентации (светлая и тёмная версии) и доклад рубежа G2 (этапы 1–9).
 2) Итоговая презентация и доклад к защите курсового проекта G6 (12-09, этапы 1–18, 15 слайдов).
 """
 from __future__ import annotations
@@ -10,6 +10,8 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml import parse_xml
+from pptx.oxml.ns import qn
 from pptx.util import Cm, Pt
 
 from doc_style import (
@@ -21,7 +23,7 @@ REPO_ROOT = Path("/home/user/OIBAS-KORSALOGIC")
 T1_ROOT = REPO_ROOT / "OIBAS_KORSALOGIC_T1"
 WS_ROOT = REPO_ROOT / "workspace-01a25146-c875-7372-8991-1ae4cfaf8cba"
 
-# Спокойная студенческая палитра для слайдов (светлый фон, без тёмных нейросетевых карточек и фиолетового глянца)
+# Светлая палитра (для итоговой презентации 12-09)
 BG_SLIDE = RGBColor(0xFA, 0xFB, 0xFD)
 NAVY = RGBColor(0x1F, 0x38, 0x64)
 SLATE = RGBColor(0x33, 0x41, 0x55)
@@ -34,6 +36,24 @@ ACCENT_GREEN = RGBColor(0x15, 0x80, 0x3D)
 ACCENT_RED = RGBColor(0xB9, 0x1C, 0x1C)
 FONT_PPTX = "Calibri"
 
+# Тёмная палитра (для презентации G2)
+D_BG = RGBColor(0x0B, 0x11, 0x20)
+D_BAND = RGBColor(0x1E, 0x3A, 0x8A)
+D_CYAN = RGBColor(0x38, 0xBD, 0xF8)
+D_TITLE = RGBColor(0xF8, 0xFA, 0xFC)
+D_TEXT = RGBColor(0xE2, 0xE8, 0xF0)
+D_SUB = RGBColor(0xCB, 0xD5, 0xE1)
+D_MUTED = RGBColor(0x94, 0xA3, 0xB8)
+D_CARD = RGBColor(0x16, 0x20, 0x33)
+D_CARD_ALT = RGBColor(0x1C, 0x29, 0x42)
+D_BORDER = RGBColor(0x33, 0x41, 0x55)
+D_HDR_BLUE = RGBColor(0x60, 0xA5, 0xFA)
+D_HDR_GREEN = RGBColor(0x34, 0xD3, 0x99)
+D_HDR_RED = RGBColor(0xF8, 0x71, 0x71)
+D_HDR_AMBER = RGBColor(0xFB, 0xBF, 0x24)
+D_TBL_HDR = RGBColor(0x1E, 0x3A, 0x8A)
+D_PIC_BG = RGBColor(0xF8, 0xFA, 0xFC)
+
 
 def _new_prs() -> Presentation:
     prs = Presentation()
@@ -42,17 +62,32 @@ def _new_prs() -> Presentation:
     return prs
 
 
+def _set_cell_border(cell, hex_color: str, width_emu: int = 9525) -> None:
+    tcPr = cell._tc.get_or_add_tcPr()
+    for tag in ("a:lnL", "a:lnR", "a:lnT", "a:lnB"):
+        for old in tcPr.findall(qn(tag)):
+            tcPr.remove(old)
+        ln = parse_xml(
+            f'<{tag} xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+            f'w="{width_emu}" cap="flat" cmpd="sng" algn="ctr">'
+            f'<a:solidFill><a:srgbClr val="{hex_color}"/></a:solidFill>'
+            f'</{tag}>'
+        )
+        tcPr.append(ln)
+
+
 def _add_slide_base(prs: Presentation, title: str, kicker: str, page_num: int, total: int,
-                    footer_left: str = "ООО «КорсаЛогик» · учебный проект по ОИБАС · Ситников А. Д., гр. 11ОБ-397"):
+                    footer_left: str = "ООО «КорсаЛогик» · учебный проект по ОИБАС · Ситников А. Д., гр. 11ОБ-397",
+                    dark: bool = False):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     bg = slide.background.fill
     bg.solid()
-    bg.fore_color.rgb = BG_SLIDE
+    bg.fore_color.rgb = D_BG if dark else BG_SLIDE
 
     # Тонкая верхняя полоса
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Cm(0), Cm(0), Cm(33.867), Cm(0.22))
+    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Cm(0), Cm(0), Cm(33.867), Cm(0.20 if dark else 0.22))
     bar.fill.solid()
-    bar.fill.fore_color.rgb = NAVY
+    bar.fill.fore_color.rgb = D_CYAN if dark else NAVY
     bar.line.fill.background()
 
     # Kicker
@@ -65,7 +100,7 @@ def _add_slide_base(prs: Presentation, title: str, kicker: str, page_num: int, t
     rk.font.name = FONT_PPTX
     rk.font.size = Pt(11)
     rk.font.bold = True
-    rk.font.color.rgb = ACCENT_BLUE
+    rk.font.color.rgb = D_CYAN if dark else ACCENT_BLUE
 
     # Заголовок
     tb_t = slide.shapes.add_textbox(Cm(1.4), Cm(1.05), Cm(30.8), Cm(1.15))
@@ -78,18 +113,18 @@ def _add_slide_base(prs: Presentation, title: str, kicker: str, page_num: int, t
     rt.font.name = FONT_PPTX
     rt.font.size = Pt(22)
     rt.font.bold = True
-    rt.font.color.rgb = NAVY
+    rt.font.color.rgb = D_TITLE if dark else NAVY
 
     # Разделитель
     ln = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Cm(1.4), Cm(2.35), Cm(31.07), Cm(0.04))
     ln.fill.solid()
-    ln.fill.fore_color.rgb = BORDER
+    ln.fill.fore_color.rgb = D_BORDER if dark else BORDER
     ln.line.fill.background()
 
     # Футер
     ln_f = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Cm(1.4), Cm(18.0), Cm(31.07), Cm(0.03))
     ln_f.fill.solid()
-    ln_f.fill.fore_color.rgb = BORDER
+    ln_f.fill.fore_color.rgb = D_BORDER if dark else BORDER
     ln_f.line.fill.background()
 
     tb_f = slide.shapes.add_textbox(Cm(1.4), Cm(18.12), Cm(26.0), Cm(0.65))
@@ -100,7 +135,7 @@ def _add_slide_base(prs: Presentation, title: str, kicker: str, page_num: int, t
     rf.text = footer_left
     rf.font.name = FONT_PPTX
     rf.font.size = Pt(10)
-    rf.font.color.rgb = MUTED
+    rf.font.color.rgb = D_MUTED if dark else MUTED
 
     tb_p = slide.shapes.add_textbox(Cm(29.0), Cm(18.12), Cm(3.45), Cm(0.65))
     tf_p = tb_p.text_frame
@@ -112,18 +147,23 @@ def _add_slide_base(prs: Presentation, title: str, kicker: str, page_num: int, t
     rp.font.name = FONT_PPTX
     rp.font.size = Pt(10)
     rp.font.bold = True
-    rp.font.color.rgb = NAVY
+    rp.font.color.rgb = D_CYAN if dark else NAVY
 
     return slide
 
 
 def _add_card(slide, left_cm: float, top_cm: float, w_cm: float, h_cm: float,
-              header: str, bullets: list[str], *, fill_rgb=CARD_BG, hdr_rgb=NAVY, body_pt: int = 12) -> None:
+              header: str, bullets: list[str], *, fill_rgb=None, hdr_rgb=None, body_pt: int = 12,
+              dark: bool = False) -> None:
+    if fill_rgb is None:
+        fill_rgb = D_CARD if dark else CARD_BG
+    if hdr_rgb is None:
+        hdr_rgb = D_HDR_BLUE if dark else NAVY
     box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Cm(left_cm), Cm(top_cm), Cm(w_cm), Cm(h_cm))
     box.adjustments[0] = 0.03
     box.fill.solid()
     box.fill.fore_color.rgb = fill_rgb
-    box.line.color.rgb = BORDER
+    box.line.color.rgb = D_BORDER if dark else BORDER
     box.line.width = Pt(1.0)
 
     tf = box.text_frame
@@ -151,12 +191,12 @@ def _add_card(slide, left_cm: float, top_cm: float, w_cm: float, h_cm: float,
         r.text = f"• {item}"
         r.font.name = FONT_PPTX
         r.font.size = Pt(body_pt)
-        r.font.color.rgb = SLATE
+        r.font.color.rgb = D_TEXT if dark else SLATE
 
 
 def _add_slide_table(slide, left_cm: float, top_cm: float, w_cm: float, h_cm: float,
                      headers: list[str], rows: list[list[str]], col_widths_cm: list[float],
-                     *, font_pt: int = 11) -> None:
+                     *, font_pt: int = 11, dark: bool = False) -> None:
     shape = slide.shapes.add_table(len(rows) + 1, len(headers), Cm(left_cm), Cm(top_cm), Cm(w_cm), Cm(h_cm))
     tbl = shape.table
     for j, cw in enumerate(col_widths_cm):
@@ -165,8 +205,14 @@ def _add_slide_table(slide, left_cm: float, top_cm: float, w_cm: float, h_cm: fl
     for j, h in enumerate(headers):
         c = tbl.cell(0, j)
         c.fill.solid()
-        c.fill.fore_color.rgb = NAVY
+        c.fill.fore_color.rgb = D_TBL_HDR if dark else NAVY
         c.vertical_anchor = MSO_ANCHOR.MIDDLE
+        if dark:
+            c.margin_left = Cm(0.26)
+            c.margin_right = Cm(0.26)
+            c.margin_top = Cm(0.14)
+            c.margin_bottom = Cm(0.14)
+            _set_cell_border(c, "334155")
         tf = c.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
@@ -178,12 +224,21 @@ def _add_slide_table(slide, left_cm: float, top_cm: float, w_cm: float, h_cm: fl
         r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
 
     for i, row in enumerate(rows, start=1):
-        bg = CARD_BG if i % 2 == 1 else CARD_ALT
+        if dark:
+            bg = D_CARD if i % 2 == 1 else D_CARD_ALT
+        else:
+            bg = CARD_BG if i % 2 == 1 else CARD_ALT
         for j, val in enumerate(row):
             c = tbl.cell(i, j)
             c.fill.solid()
             c.fill.fore_color.rgb = bg
             c.vertical_anchor = MSO_ANCHOR.MIDDLE
+            if dark:
+                c.margin_left = Cm(0.26)
+                c.margin_right = Cm(0.26)
+                c.margin_top = Cm(0.12)
+                c.margin_bottom = Cm(0.12)
+                _set_cell_border(c, "334155")
             tf = c.text_frame
             tf.word_wrap = True
             p = tf.paragraphs[0]
@@ -191,19 +246,32 @@ def _add_slide_table(slide, left_cm: float, top_cm: float, w_cm: float, h_cm: fl
             r.text = val
             r.font.name = FONT_PPTX
             r.font.size = Pt(font_pt)
-            r.font.color.rgb = SLATE
+            r.font.bold = bool(dark and j == 0)
+            r.font.color.rgb = (D_HDR_BLUE if j == 0 else D_TEXT) if dark else SLATE
 
 
-def _add_title_slide(prs: Presentation, kicker: str, title: str, subtitle: str, meta_lines: list[str]) -> None:
+def _add_title_slide(prs: Presentation, kicker: str, title: str, subtitle: str, meta_lines: list[str],
+                     dark: bool = False) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     bg = slide.background.fill
     bg.solid()
-    bg.fore_color.rgb = BG_SLIDE
+    bg.fore_color.rgb = D_BG if dark else BG_SLIDE
 
-    band = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Cm(0), Cm(0), Cm(1.1), Cm(19.05))
-    band.fill.solid()
-    band.fill.fore_color.rgb = NAVY
-    band.line.fill.background()
+    if dark:
+        band = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Cm(0), Cm(0), Cm(1.0), Cm(19.05))
+        band.fill.solid()
+        band.fill.fore_color.rgb = D_BAND
+        band.line.fill.background()
+
+        accent_line = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Cm(1.0), Cm(0), Cm(0.16), Cm(19.05))
+        accent_line.fill.solid()
+        accent_line.fill.fore_color.rgb = D_CYAN
+        accent_line.line.fill.background()
+    else:
+        band = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Cm(0), Cm(0), Cm(1.1), Cm(19.05))
+        band.fill.solid()
+        band.fill.fore_color.rgb = NAVY
+        band.line.fill.background()
 
     tb = slide.shapes.add_textbox(Cm(2.3), Cm(2.4), Cm(29.5), Cm(10.5))
     tf = tb.text_frame
@@ -215,7 +283,7 @@ def _add_title_slide(prs: Presentation, kicker: str, title: str, subtitle: str, 
     r0.font.name = FONT_PPTX
     r0.font.size = Pt(14)
     r0.font.bold = True
-    r0.font.color.rgb = ACCENT_BLUE
+    r0.font.color.rgb = D_CYAN if dark else ACCENT_BLUE
 
     p1 = tf.add_paragraph()
     p1.space_after = Pt(14)
@@ -224,7 +292,7 @@ def _add_title_slide(prs: Presentation, kicker: str, title: str, subtitle: str, 
     r1.font.name = FONT_PPTX
     r1.font.size = Pt(31)
     r1.font.bold = True
-    r1.font.color.rgb = NAVY
+    r1.font.color.rgb = D_TITLE if dark else NAVY
 
     p2 = tf.add_paragraph()
     p2.space_after = Pt(24)
@@ -232,13 +300,13 @@ def _add_title_slide(prs: Presentation, kicker: str, title: str, subtitle: str, 
     r2.text = subtitle
     r2.font.name = FONT_PPTX
     r2.font.size = Pt(16)
-    r2.font.color.rgb = SLATE
+    r2.font.color.rgb = D_SUB if dark else SLATE
 
     card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Cm(2.3), Cm(12.2), Cm(29.2), Cm(4.6))
     card.adjustments[0] = 0.03
     card.fill.solid()
-    card.fill.fore_color.rgb = CARD_BG
-    card.line.color.rgb = BORDER
+    card.fill.fore_color.rgb = D_CARD if dark else CARD_BG
+    card.line.color.rgb = D_BORDER if dark else BORDER
     card.line.width = Pt(1.2)
     ctf = card.text_frame
     ctf.word_wrap = True
@@ -251,18 +319,32 @@ def _add_title_slide(prs: Presentation, kicker: str, title: str, subtitle: str, 
         rm.text = m
         rm.font.name = FONT_PPTX
         rm.font.size = Pt(13)
-        rm.font.color.rgb = SLATE
+        rm.font.color.rgb = D_TEXT if dark else SLATE
 
 
-def _add_picture_fit(slide, img_path: Path, left_cm: float, top_cm: float, max_w_cm: float, max_h_cm: float) -> None:
+def _add_picture_fit(slide, img_path: Path, left_cm: float, top_cm: float, max_w_cm: float, max_h_cm: float,
+                     dark: bool = False) -> None:
     from PIL import Image
+    pad = 0.25 if dark else 0.0
+    if dark:
+        frame = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE, Cm(left_cm), Cm(top_cm), Cm(max_w_cm), Cm(max_h_cm)
+        )
+        frame.adjustments[0] = 0.02
+        frame.fill.solid()
+        frame.fill.fore_color.rgb = D_PIC_BG
+        frame.line.color.rgb = D_CYAN
+        frame.line.width = Pt(1.25)
+
+    avail_w = max_w_cm - 2 * pad
+    avail_h = max_h_cm - 2 * pad
     with Image.open(img_path) as im:
         iw, ih = im.size
-    ratio = min(max_w_cm / iw, max_h_cm / ih)
+    ratio = min(avail_w / iw, avail_h / ih)
     w_cm = iw * ratio
     h_cm = ih * ratio
-    x_cm = left_cm + (max_w_cm - w_cm) / 2
-    y_cm = top_cm + (max_h_cm - h_cm) / 2
+    x_cm = left_cm + pad + (avail_w - w_cm) / 2
+    y_cm = top_cm + pad + (avail_h - h_cm) / 2
     slide.shapes.add_picture(str(img_path), Cm(x_cm), Cm(y_cm), width=Cm(w_cm), height=Cm(h_cm))
 
 
@@ -498,13 +580,13 @@ def build_g6_deck_and_speech() -> None:
                          ["FIND-01", "В приказах 01-10 и инструкциях 02-08 сохранялись старые коды должностей POS-02…POS-07.", "01-10 v1.2, 02-08 v1.3 (POS-11…POS-17)", "Закрыто"],
                          ["FIND-02", "В паспорте 03-01 были указаны «6 окон» (по плану их 4) и вымышленный «пост охраны 101».", "03-01 v1.4 (4 окна, дежурное место 101)", "Закрыто"],
                          ["FIND-03", "На плане 03-03 v1.0 оставалась пометка «сервер не выбран»; на 05-03 v1 смещались линии VLAN.", "Новые схемы 03-03 v1.1 и 05-03 v1.1", "Закрыто"],
-                         ["FIND-04", "Дубль абзаца в 01-11, устаревшие заметки в 00-09, разнобой шрифтов и следы автогенерации.", "01-11 v1.4, 00-09 v1.15, единый стиль, 00-10 v2.0", "Закрыто"],
+                         ["FIND-04", "Дубль абзаца в 01-11, устаревшие заметки в 00-09, разнобой шрифтов и оформления.", "01-11 v1.4, 00-09 v1.15, единый стиль, 00-10 v2.0", "Закрыто"],
                          ["FIND-05", "Неполный диапазон COUNTA в 00-07 и расхождение сметы в тексте 08-04 и таблице 08-02.", "00-07 v2.3, точный CAPEX 396 200 ₽ в 08-04", "Закрыто"],
                      ],
                      [2.5, 16.5, 9.0, 3.05], font_pt=10)
     _add_card(s14, 1.4, 13.5, 31.05, 4.1, "Ограничение учебного аудита и итог G5", [
         "Проверялись полнота, трассировка ролей/проёмов/бюджета, формулы Excel и перекрёстные ссылки; живое сканирование портов и натурные замеры не проводились (учебная модель).",
-        "На ретесте 07.12.2026 все 5 замечаний закрыты, старые версии перенесены в архив, автоматическая сверка комплекта (qa_check.py) завершена без ошибок.",
+        "На ретесте 07.12.2026 все 5 замечаний закрыты, старые версии перенесены в архив, перекрёстная сверка комплекта по реестру 00-09 завершена без ошибок.",
     ], fill_rgb=CARD_ALT, body_pt=11)
 
     # 15. Итоги и ограничения
@@ -571,7 +653,7 @@ def build_g6_deck_and_speech() -> None:
         ("Вопрос 5. Какие инциденты отработаны и что изменилось после разбора?",
          "Ответ: Отработаны два обязательных сценария (сценарий C пропущен по согласованию): отказ тома БД DB-01 (восстановлен за 2 ч 10 мин через тестовый стенд VLAN 70 при RTO 4 ч) и попытка несогласованного прохода к 105 с фотографированием листа маршрута в 104. После разбора добавлен SMART-мониторинг дисков SRV-01, закреплён бумажный резерв приёма заказов в 102, запрещена распечатка общих списков в 104 (переход на ТСД) и усилена маркировка Z3."),
         ("Вопрос 6. Какие несоответствия найдены на аудите и как подтверждено устранение?",
-         "Ответ: Внутренний аудит (11-01, 11-03) вскрыл 5 ошибок в ранних файлах: устаревшие коды POS-02…07 в 01-10 и 02-08, ошибочное упоминание 6 окон и поста охраны в 03-01, старую надпись на 03-03 и смещённые линии VLAN на 05-03, повтор абзаца в 01-11 и расхождение формулы 00-07 / итога сметы. После доработки проведён ретест 07.12.2026 и сквозная проверка реестра 00-09 и скрипта qa_check.py — все 5 замечаний закрыты."),
+         "Ответ: Внутренний аудит (11-01, 11-03) вскрыл 5 ошибок в ранних файлах: устаревшие коды POS-02…07 в 01-10 и 02-08, ошибочное упоминание 6 окон и поста охраны в 03-01, старую надпись на 03-03 и смещённые линии VLAN на 05-03, повтор абзаца в 01-11 и расхождение формулы 00-07 / итога сметы. После доработки проведён ретест 07.12.2026 и сквозная проверка по реестру 00-09 — все 5 замечаний закрыты."),
     ]
     for q, a in qa_list:
         add_p(doc_sp6, q, bold_prefix="")
@@ -584,11 +666,19 @@ def build_g6_deck_and_speech() -> None:
 
 
 # ===========================================================================
-# 2. ОБНОВЛЁННАЯ ПРЕЗЕНТАЦИЯ И ДОКЛАД G2 (этапы 1–9 · 15 спокойных слайдов)
+# 2. ПРЕЗЕНТАЦИИ И ДОКЛАД G2 (этапы 1–9 · 15 слайдов · СВЕТЛАЯ И ТЁМНАЯ)
 # ===========================================================================
-def build_g2_deck_and_speech() -> None:
+def _build_g2_deck_variant(dark: bool) -> None:
     prs = _new_prs()
     N = 15
+    FL = "ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397"
+
+    c_main = D_CARD if dark else CARD_BG
+    c_alt = D_CARD_ALT if dark else CARD_ALT
+    h_blue = D_HDR_BLUE if dark else NAVY
+    h_cyan = D_CYAN if dark else NAVY
+    h_green = D_HDR_GREEN if dark else ACCENT_GREEN
+    h_amber = D_HDR_AMBER if dark else ACCENT_RED
 
     _add_title_slide(
         prs,
@@ -597,29 +687,30 @@ def build_g2_deck_and_speech() -> None:
         "Организационный профиль, штатная структура, объект B-01, активы, сегментация ЛВС и первичная матрица угроз и рисков",
         [
             "Выполнил студент: Ситников Артём Денисович, группа 11ОБ-397 (OIBAS_KORSALOGIC_T1)",
-            "Дата рубежа: 19.11.2026 (актуализировано с учётом исправлений 03-03 v1.1 и 05-03 v1.1)",
+            "Дата рубежа: 19.11.2026 (актуализировано по схемам 03-03 v1.1 и 05-03 v1.1)",
             "Граница рубежа: этапы 1–9 выполнены полностью; этапы 10–18 выделены в дальнейшую работу (G3–G6)",
         ],
+        dark=dark,
     )
 
     s2 = _add_slide_base(prs, "О компании и масштабе учебной модели (01-01, 01-04)", "СЛАЙД 2 · ЭТАП 1", 2, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                         footer_left=FL, dark=dark)
     _add_card(s2, 1.4, 2.75, 15.1, 14.7, "Учебный профиль ООО «КорсаЛогик»", [
         "Сфера: региональный логистический оператор для интернет-магазинов (хранение, комплектация, доставка).",
         "Ограничения модели: ≤ 300 заказов/мес, ≤ 120 SKU, радиус 60 км.",
         "Контрагенты: интернет-магазин ООО «ТехноМаркет» (CTR-01), арендодатель ИП «Северный склад» (CTR-02).",
         "Вымышленный адрес: г. Новосибирск, ул. Красный Яр, д. 18, стр. 1.",
-    ], body_pt=12)
+    ], fill_rgb=c_main, hdr_rgb=h_blue, body_pt=12, dark=dark)
     _add_card(s2, 17.0, 2.75, 15.45, 14.7, "Пять сквозных процессов (P-01…P-05)", [
         "P-01 Приём и регистрация заказов (POS-11/12).",
         "P-02 Складское хранение и комплектация (POS-13/14).",
         "P-03 Доставка и вручение (POS-15/17/16).",
         "P-04 Расчёты и учёт документов (POS-20/21).",
         "P-05 Обработка возвратов и претензий (POS-11/13).",
-    ], body_pt=12)
+    ], fill_rgb=c_alt, hdr_rgb=h_cyan, body_pt=12, dark=dark)
 
     s3 = _add_slide_base(prs, "Штатная модель: 7 отделов, 37 должностей, 48 единиц (01-03, 02-01)", "СЛАЙД 3 · ЭТАПЫ 1–2", 3, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                         footer_left=FL, dark=dark)
     _add_slide_table(s3, 1.4, 2.75, 31.05, 11.2,
                      ["Подразделение", "Ключевые коды (02-01)", "Штат, ед.", "Роль в контуре безопасности"],
                      [
@@ -630,37 +721,37 @@ def build_g2_deck_and_speech() -> None:
                          ["ИТ-служба", "POS-24, POS-25, POS-28, POS-29, POS-30", "5", "Админ. АС и копии (без права самоконтроля аудита)."],
                          ["Учёт, кадры и АХЧ", "POS-20, POS-21, POS-22, POS-23 и др.", "7", "Архив 105, кадровый учёт и сверка выдачи пропусков."],
                      ],
-                     [7.2, 8.2, 2.5, 13.15], font_pt=11)
+                     [7.2, 8.2, 2.5, 13.15], font_pt=11, dark=dark)
     _add_card(s3, 1.4, 14.3, 31.05, 3.3, "Принцип разделения полномочий (02-04)", [
         "Разграничены владельцы активов, исполнители, системные администраторы (POS-25) и контролёры ИБ/аудита (POS-27, POS-32); отдельной охраны ЧОП нет.",
-    ], fill_rgb=CARD_ALT, body_pt=12)
+    ], fill_rgb=c_alt, hdr_rgb=h_cyan, body_pt=12, dark=dark)
 
     s4 = _add_slide_base(prs, "Организационные меры ИБ: политика, инструкции и регламенты (01-11, 02-08)", "СЛАЙД 4 · ЭТАПЫ 3–4", 4, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                         footer_left=FL, dark=dark)
     _add_card(s4, 1.4, 2.75, 15.1, 14.7, "Базовые правила персонала", [
         "Политика ИБ 01-11: персональные учётные записи, блокировка экрана, запрет личных флешек.",
         "Приказы 01-10: назначены владельцы заказов (POS-11), склада (POS-13), доставки (POS-15) и ИБ (POS-27).",
         "В 02-08 заданы памятки для работы с заказами и бумагами без переизбыточных ограничений.",
-    ], body_pt=12)
+    ], fill_rgb=c_main, hdr_rgb=h_blue, body_pt=12, dark=dark)
     _add_card(s4, 17.0, 2.75, 15.45, 14.7, "Контроль документооборота", [
         "Сформирован единый реестр версий 00-09 и правила оформления комплекта 00-11.",
         "Старые редакции не удаляются, а переносятся в папку «Архив_версий».",
         "Исправлены термины должностей («Сменный координатор смены») и коды POS в инструкциях.",
-    ], fill_rgb=CARD_ALT, body_pt=12)
+    ], fill_rgb=c_alt, hdr_rgb=h_cyan, body_pt=12, dark=dark)
 
     s5 = _add_slide_base(prs, "Условный объект B-01: помещения 101–109 и проёмы (03-01 v1.4, 03-03 v1.1)", "СЛАЙД 5 · ЭТАП 5", 5, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
-    _add_picture_fit(s5, T1_ROOT / "01_Организация/03_Объект/03-03_План_этажа_B-01_v1.1.png", 1.4, 2.7, 21.0, 14.8)
+                         footer_left=FL, dark=dark)
+    _add_picture_fit(s5, T1_ROOT / "01_Организация/03_Объект/03-03_План_этажа_B-01_v1.1.png", 1.4, 2.7, 21.0, 14.8, dark=dark)
     _add_card(s5, 22.8, 2.7, 9.65, 14.8, "Геометрия и уточнения", [
         "Прямоугольник 18 × 12 м (216 м²), 9 комнат.",
         "Входы: ВХ-01 (101), ВХ-02 (106), ЭВ-01 (107).",
         "4 окна по южной стене: О-101, О-102, О-103, О-108.",
         "105 — закрытый архив и сейф; 109 — шкаф CAB-01.",
         "Убраны неточности («6 окон» и «пост охраны»).",
-    ], body_pt=11)
+    ], fill_rgb=c_main, hdr_rgb=h_cyan, body_pt=11, dark=dark)
 
     s6 = _add_slide_base(prs, "Реестр проёмов 03-05 и предварительное зонирование 03-04", "СЛАЙД 6 · ЭТАП 5", 6, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                         footer_left=FL, dark=dark)
     _add_slide_table(s6, 1.4, 2.75, 31.05, 14.6,
                      ["Группа проёмов", "Коды на плане 03-03 v1.1", "Назначение", "Базовые меры (этапы 5–9 → 11–13)"],
                      [
@@ -670,10 +761,10 @@ def build_g2_deck_and_speech() -> None:
                          ["Двери закрытой зоны", "Д-105 (архив), Д-109 (серверная)", "Ограничение доступа к сейфу и шкафу CAB-01", "Усиленные двери, СКУД и механический ключ"],
                          ["Южные окна (4 шт.)", "О-101, О-102, О-103, О-108", "Естественное освещение, обзор с улицы", "Жалюзи/плёнка, отворот мониторов от окон"],
                      ],
-                     [4.8, 6.4, 8.8, 11.05], font_pt=11)
+                     [4.8, 6.4, 8.8, 11.05], font_pt=11, dark=dark)
 
     s7 = _add_slide_base(prs, "Реестр информационных и материальных активов (04-01)", "СЛАЙД 7 · ЭТАП 6", 7, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                         footer_left=FL, dark=dark)
     _add_slide_table(s7, 1.4, 2.75, 31.05, 14.6,
                      ["ID", "Актив", "Владелец", "К / Ц / Д", "Учётное место и носитель"],
                      [
@@ -685,36 +776,36 @@ def build_g2_deck_and_speech() -> None:
                          ["A-008", "Журналы событий АС (90 дн.) и видео (30 дн.)", "POS-29 / 27", "2 / 3 / 2", "SRV-01 и NVR-01 в 109"],
                          ["A-009", "Резервные копии (NAS-01, MED-01…MED-03)", "POS-28", "3 / 3 / 3", "VLAN 50, сейф 105 и хранение вне площадки"],
                      ],
-                     [2.1, 10.6, 3.6, 2.8, 11.95], font_pt=11)
+                     [2.1, 10.6, 3.6, 2.8, 11.95], font_pt=11, dark=dark)
 
     s8 = _add_slide_base(prs, "Система АС УСКЛ (S-001) и потоки данных (05-01, 05-02)", "СЛАЙД 8 · ЭТАП 7", 8, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                         footer_left=FL, dark=dark)
     _add_card(s8, 1.4, 2.75, 15.1, 14.7, "Границы и серверное ядро в CAB-01 (109)", [
         "Развёртывание локальное — внешние облака для хранения ПДн и заказов не используются.",
         "FW-01 (шлюз/МЭ) и SW-01 (коммутатор L2+ 24 порта).",
         "SRV-01 (CRM и веб-сервис), SRV-02 (склад и отчёты), DB-01 (PostgreSQL).",
         "NAS-01 (сетевое хранилище копий 4 ТБ) и ИБП UPS-01 (15 мин работы серверов).",
-    ], body_pt=12)
+    ], fill_rgb=c_main, hdr_rgb=h_blue, body_pt=12, dark=dark)
     _add_card(s8, 17.0, 2.75, 15.45, 14.7, "Потоки данных и АРМ (WS-01…09, WKS-ADM)", [
         "Приём заказа в 102 (WS) → запись по HTTPS 443/tcp на SRV-01 → транзакция в DB-01.",
         "Передача заданий на ТСД курьеров происходит только в рамках открытой смены.",
         "Администрирование и просмотр журналов идут только с выделенного WKS-ADM.",
         "Изолированная таблица прав 05-06 увязана с 37 ролями из 02-01.",
-    ], fill_rgb=CARD_ALT, body_pt=12)
+    ], fill_rgb=c_alt, hdr_rgb=h_cyan, body_pt=12, dark=dark)
 
     s9 = _add_slide_base(prs, "Топология ЛВС (6 VLAN) и правила фильтрации (05-03 v1.1, 05-07)", "СЛАЙД 9 · ЭТАП 7", 9, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
-    _add_picture_fit(s9, T1_ROOT / "01_Организация/05_АС_ЛВС_права/05-03_Топология_ЛВС_v1.1.png", 1.4, 2.7, 21.3, 14.8)
+                         footer_left=FL, dark=dark)
+    _add_picture_fit(s9, T1_ROOT / "01_Организация/05_АС_ЛВС_права/05-03_Топология_ЛВС_v1.1.png", 1.4, 2.7, 21.3, 14.8, dark=dark)
     _add_card(s9, 23.1, 2.7, 9.35, 14.8, "Ключевые правила ACL", [
         "VLAN 10: только WKS-ADM, Интернет закрыт.",
         "VLAN 20 → 30: только порт 443/tcp (без прямого 5432).",
         "VLAN 40 (Гости): полная изоляция от всей внутренней сети.",
         "VLAN 50 (NAS-01): приём копий по расписанию.",
         "VLAN 70: изолированный стенд тестов копий.",
-    ], body_pt=11)
+    ], fill_rgb=c_main, hdr_rgb=h_cyan, body_pt=11, dark=dark)
 
     s10 = _add_slide_base(prs, "Резервное копирование и целевые RPO / RTO (05-09)", "СЛАЙД 10 · ЭТАП 7", 10, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                          footer_left=FL, dark=dark)
     _add_slide_table(s10, 1.4, 2.75, 31.05, 10.6,
                      ["Линия копирования", "Носитель / узел", "Расписание и глубина", "Контроль и расположение"],
                      [
@@ -722,13 +813,13 @@ def build_g2_deck_and_speech() -> None:
                          ["Сейфовая (линия 2)", "MED-01 и MED-02", "Еженедельно (4 нед.) и ежемесячно (до 180 дней)", "Сейф EQ-004 в 105 (доступ POS-28 + POS-21)"],
                          ["Внеплощадочная (линия 3)", "MED-03 (зашифрованный диск)", "Ежемесячное обновление", "Хранится вне B-01; пароль отдельно от диска"],
                      ],
-                     [5.5, 6.2, 9.6, 9.75], font_pt=11)
+                     [5.5, 6.2, 9.6, 9.75], font_pt=11, dark=dark)
     _add_card(s10, 1.4, 13.7, 31.05, 3.8, "Целевые параметры восстановления (проверяются на этапах 15–16)", [
         "Допустимая потеря данных RPO ≤ 24 часа; допустимое время восстановления системы RTO ≤ 4 часа; ежемесячная тестовая развёртка на VLAN 70.",
-    ], fill_rgb=CARD_ALT, body_pt=12)
+    ], fill_rgb=c_alt, hdr_rgb=h_green, body_pt=12, dark=dark)
 
     s11 = _add_slide_base(prs, "Модель нарушителя: 6 типов и точки контакта (06-01)", "СЛАЙД 11 · ЭТАП 8", 11, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                          footer_left=FL, dark=dark)
     _add_slide_table(s11, 1.4, 2.75, 31.05, 14.6,
                      ["Код", "Категория нарушителя (06-01)", "Уровень", "Основные цели и каналы воздействия"],
                      [
@@ -739,10 +830,10 @@ def build_g2_deck_and_speech() -> None:
                          ["N-05", "Внешний злоумышленник (сеть / Wi-Fi / физическое проникн.)", "Средний", "Взлом через Интернет, подключение к VLAN 40, кража через ВХ/окна."],
                          ["N-06", "Непреднамеренные ошибки персонала и техногенные сбои", "Базовый", "Ошибочное удаление данных, сбой питания 220В или поломка диска SRV-01."],
                      ],
-                     [2.1, 10.8, 3.0, 15.15], font_pt=11)
+                     [2.1, 10.8, 3.0, 15.15], font_pt=11, dark=dark)
 
     s12 = _add_slide_base(prs, "Перечень угроз R-01…R-13 и матрица рисков (06-02, 06-03)", "СЛАЙД 12 · ЭТАП 9", 12, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                          footer_left=FL, dark=dark)
     _add_slide_table(s12, 1.4, 2.75, 31.05, 14.6,
                      ["Код", "Высокие риски (балл = 6) в 06-03", "Актив / узел", "Планируемый способ закрытия"],
                      [
@@ -753,23 +844,23 @@ def build_g2_deck_and_speech() -> None:
                          ["R-07", "Сбой резервного копирования базы заказов и потеря суточных данных", "DB-01, NAS-01", "Три линии копий (05-09), проверка восстановления в VLAN 70"],
                          ["R-08", "Запуск вредоносного вложения и нарушение работы серверов", "SRV-01, WS-01…09", "Фильтрация почты, права без администратора, резервные копии"],
                      ],
-                     [2.2, 12.2, 3.8, 12.85], font_pt=10.5)
+                     [2.2, 12.2, 3.8, 12.85], font_pt=10.5, dark=dark)
 
     s13 = _add_slide_base(prs, "Анализ оставшихся угроз (средний уровень: балл 3–4) в 06-03", "СЛАЙД 13 · ЭТАП 9", 13, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                          footer_left=FL, dark=dark)
     _add_card(s13, 1.4, 2.75, 15.1, 14.7, "Угрозы среднего уровня с баллом 4", [
         "R-04: доступ неуполномоченных к бумажным договорам A-004 в 105 — решается сейфом EQ-004, учётом у POS-21 и рубежом Д-105.",
         "R-10: отключение или потеря журнала ИБ A-008 — решается раздельным доступом POS-27 и хранением 90/180 дн.",
         "R-13: вход постороннего в приёмную 101 и просмотр бумаг — решается разделением зон Z1/Z2 на Д-101 и контролем стойки.",
-    ], body_pt=11.5)
+    ], fill_rgb=c_main, hdr_rgb=h_amber, body_pt=11.5, dark=dark)
     _add_card(s13, 17.0, 2.75, 15.45, 14.7, "Угрозы с баллом 3 и контроль качества", [
         "R-06 / R-11: отказ коммутатора SW-01, сбой питания 220В или перегрев шкафа CAB-01 (109) — решается UPS-01 и планом 05-05.",
         "R-09 / R-12: избыточные привилегии A-007 и потеря холодной копии MED-03 — решается разделением POS-25/27 и шифрованием.",
-        "Проведён сквозной контроль согласованности комплекта этапов 1–9 (00-11, qa_check.py); неточности в 03-01 и 01-10 устранены.",
-    ], fill_rgb=CARD_ALT, body_pt=11.5)
+        "Проведён сквозной контроль согласованности комплекта этапов 1–9 (00-11, 00-09); неточности в 03-01 и 01-10 устранены.",
+    ], fill_rgb=c_alt, hdr_rgb=h_cyan, body_pt=11.5, dark=dark)
 
     s14 = _add_slide_base(prs, "Сквозная увязка документов этапов 1–9", "СЛАЙД 14 · СВОДНАЯ СХЕМА СОГЛАСОВАНИЯ", 14, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                          footer_left=FL, dark=dark)
     _add_slide_table(s14, 1.4, 2.75, 31.05, 14.6,
                      ["Этап", "Ключевые документы комплекта", "Что с чем жёстко увязано"],
                      [
@@ -779,27 +870,38 @@ def build_g2_deck_and_speech() -> None:
                          ["7", "05-01, 05-03 v1.1, 05-06, 05-07, 05-09", "Шкаф CAB-01 (109), 6 VLAN, права по POS, ACL и 3 линии копирования."],
                          ["8–9", "06-01, 06-02, 06-03", "6 нарушителей N-01…N-06, 13 угроз R-01…R-13, 6 приоритетных рисков."],
                      ],
-                     [2.2, 10.8, 18.05], font_pt=11)
+                     [2.2, 10.8, 18.05], font_pt=11, dark=dark)
 
     s15 = _add_slide_base(prs, "Итоги рубежа G2 и план дальнейших этапов 10–18 (G3–G6)", "СЛАЙД 15 · ЗАКЛЮЧЕНИЕ ПО РУБЕЖУ G2", 15, N,
-                         footer_left="ООО «КорсаЛогик» · рубеж G2 (этапы 1–9) · Ситников А. Д., гр. 11ОБ-397")
+                          footer_left=FL, dark=dark)
     _add_card(s15, 1.4, 2.75, 15.1, 14.7, "Результаты рубежа G2 (этапы 1–9)", [
         "Полностью описаны организация, процессы, персонал и объект B-01.",
         "Спроектированы архитектура АС УСКЛ, 6 VLAN, ACL и бэкапы.",
         "Определены 6 типов нарушителей и 13 рисков для перехода к защите.",
-    ], hdr_rgb=ACCENT_GREEN, body_pt=12)
+    ], fill_rgb=c_main, hdr_rgb=h_green, body_pt=12, dark=dark)
     _add_card(s15, 17.0, 2.75, 15.45, 14.7, "Переход к этапам 10–18 (G3–G6)", [
         "Этап 10 (G3): каналы ТЗИ TC-01…06, опасные точки и меры M-01…06.",
         "Этапы 11–14 (G4): зонирование ИТСФЗ, укрепление, ОС, СКУД, видео, смета.",
         "Этапы 15–18 (G5–G6): эксплуатация, учебные инциденты, аудит, курсовая и защита.",
-    ], fill_rgb=CARD_ALT, body_pt=12)
+    ], fill_rgb=c_alt, hdr_rgb=h_cyan, body_pt=12, dark=dark)
 
-    for out_pptx in [
+    suffix = "тёмная" if dark else "светлая"
+    fname = f"Презентация_КорсаЛогик_G2_19-11-2026_{suffix}.pptx"
+    for out_pptx in [REPO_ROOT / fname, WS_ROOT / fname]:
+        prs.save(out_pptx)
+        scrub_ooxml_metadata(out_pptx)
+
+
+def build_g2_deck_and_speech() -> None:
+    for old_single in [
         REPO_ROOT / "Презентация_КорсаЛогик_G2_19-11-2026.pptx",
         WS_ROOT / "Презентация_КорсаЛогик_G2_19-11-2026.pptx",
     ]:
-        prs.save(out_pptx)
-        scrub_ooxml_metadata(out_pptx)
+        if old_single.exists():
+            old_single.unlink()
+
+    _build_g2_deck_variant(False)
+    _build_g2_deck_variant(True)
 
     # Обновлённый доклад G2 (согласован с 03-03 v1.1 и 05-03 v1.1)
     doc_g2 = create_student_doc(
@@ -819,7 +921,7 @@ def build_g2_deck_and_speech() -> None:
     ]
     for k, v in g2_lines:
         add_p(doc_g2, v, bold_prefix=k + " ")
-    add_history_table(doc_g2, [("v1.1", "07.12.2026", "Актуализация доклада и слайдов G2 под единый студенческий стиль и схемы 03-03 v1.1 / 05-03 v1.1.")])
+    add_history_table(doc_g2, [("v1.1", "07.12.2026", "Актуализация доклада и слайдов G2 (светлая и тёмная версии) под схемы 03-03 v1.1 и 05-03 v1.1.")])
     f_g2_doc = WS_ROOT / "Доклад_к_презентации_G2_19-11-2026.docx"
     doc_g2.save(f_g2_doc)
     scrub_ooxml_metadata(f_g2_doc)
