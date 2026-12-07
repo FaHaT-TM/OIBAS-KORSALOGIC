@@ -186,11 +186,35 @@ def _draw_legend_block(ax_leg, title: str, items: list[tuple[str, str, str]], no
         y -= 0.45
 
 
+def _scrub_svg(path: Path) -> None:
+    import re
+    txt = path.read_text(encoding="utf-8")
+    txt = re.sub(r"<metadata>[\s\S]*?</metadata>", "", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"<!--[\s\S]*?-->", "", txt)
+    txt = txt.replace('id="matplotlib.axis_', 'id="axis_')
+    path.write_text(txt, encoding="utf-8")
+
+
+def _scrub_pdf(path: Path) -> None:
+    from pypdf import PdfReader, PdfWriter
+    reader = PdfReader(str(path))
+    writer = PdfWriter()
+    for page in reader.pages:
+        writer.add_page(page)
+    writer.add_metadata({"/Title": path.stem, "/Author": "Ситников А. Д."})
+    with open(path, "wb") as fh:
+        writer.write(fh)
+
+
 def _save_all(fig, base_path: Path) -> None:
     base_path.parent.mkdir(parents=True, exist_ok=True)
     for ext in (".png", ".svg", ".pdf"):
         p = Path(f"{base_path}{ext}")
         fig.savefig(str(p), dpi=200 if ext == ".png" else None)
+        if ext == ".svg":
+            _scrub_svg(p)
+        elif ext == ".pdf":
+            _scrub_pdf(p)
     plt.close(fig)
 
 
@@ -260,7 +284,7 @@ def make_05_03(root: Path) -> None:
         (59.3, "VLAN 40 ·\nГости (Wi-Fi)", "10.40.40.0/24", "#FFF9DB",
          "Гостевые устройст.", "DHCP .100–200\nВнутри сети: DENY"),
         (76.0, "VLAN 50 ·\nРезервные копии", "10.40.50.0/24", "#FDECEF",
-         "NAS-01 (4 ТБ)", "10.40.50.10\nТолько rsync из 30/10"),
+         "NAS-01 (4 ТБ)", "10.40.50.10\nТолько копии из 30/10"),
         (92.7, "VLAN 70 ·\nТестовый стенд", "10.40.70.0/24", "#F3F0FF",
          "ВМ проверки копий", "Изоляция от 20/30\nВход с WKS-ADM"),
     ]
@@ -296,7 +320,7 @@ def make_06_05(root: Path) -> None:
     ax.plot([16.5, 16.5, 2.0], [2.2, 4.7, 4.7], color="#D9480F", lw=2.0, ls="--", zorder=6)
     ax.plot([5.5, 5.5], [4.7, 2.7], color="#D9480F", lw=1.5, ls="--", zorder=6)
     ax.plot([10.0, 10.0], [4.7, 2.7], color="#D9480F", lw=1.5, ls="--", zorder=6)
-    ax.text(14.3, 5.05, "Трасса ЛВС от 109 (L-01)", fontsize=7.4, color="#D9480F", fontweight="bold", ha="center")
+    ax.text(14.95, 5.12, "Трасса ЛВС от 109 (L-01)", fontsize=7.2, color="#D9480F", fontweight="bold", ha="center")
 
     wifi = patches.Arc((2.6, 0.0), 6.2, 2.8, angle=0, theta1=195, theta2=345, color="#E67700", lw=1.5, ls="-.", zorder=6)
     ax.add_patch(wifi)
@@ -351,7 +375,7 @@ def make_07_01(root: Path) -> None:
 
     for zx, zy, zt, col in [
         (0.55, 2.95, "Z1", "#1864AB"),
-        (7.5, 4.95, "Z2", "#2B8A3E"),
+        (3.50, 4.50, "Z2", "#2B8A3E"),
         (5.0, 11.2, "Z3", "#C92A2A"),
         (16.5, 2.95, "Z3", "#C92A2A"),
     ]:
@@ -483,7 +507,7 @@ def make_07_04(root: Path) -> None:
 def make_07_05(root: Path) -> None:
     fig, ax, leg = _setup_canvas(
         "Схема датчиков и охранной сигнализации (проектируется)",
-        "Датчики открытия СМК (S-01…S-10), движения ИК (S-11…S-14), разбития, КТС (S-15) и ППК-01",
+        "СМК (S-01…S-10), ИК (S-11…S-13), t°/дым (S-14), КТС (S-15), разбитие (S-16, S-17) и ППК-01",
         "07-05",
     )
     _draw_base_plan(ax, show_room_dims=False)
@@ -496,7 +520,7 @@ def make_07_05(root: Path) -> None:
         (0.75, 0.55,  "S-01", "#2B8A3E"),  # ВХ-01
         (17.45, 9.25, "S-02", "#2B8A3E"),  # ВХ-02
         (17.45, 5.15, "S-03", "#2B8A3E"),  # ЭВ-01
-        (2.30, 3.88,  "S-04", "#2B8A3E"),  # Д-101
+        (2.48, 3.92,  "S-04", "#2B8A3E"),  # Д-101
         (5.0,  6.20,  "S-05", "#2B8A3E"),  # Д-105
         (16.5, 2.82,  "S-06", "#2B8A3E"),  # Д-109
         (2.45, 0.55,  "S-07", "#1864AB"),  # О-101
@@ -506,7 +530,7 @@ def make_07_05(root: Path) -> None:
         (8.8,  5.02,  "S-11", "#D9480F"),  # ИК коридор 107
         (5.0,  7.60,  "S-12", "#D9480F"),  # ИК архив 105
         (12.0, 7.60,  "S-13", "#D9480F"),  # ИК склад 106
-        (16.5, 1.95,  "S-14", "#D9480F"),  # ИК + t°/дым 109
+        (16.5, 1.95,  "S-14", "#D9480F"),  # t°/дым 109 (CAB-01)
         (0.80, 2.05,  "S-15", "#C92A2A"),  # КТС в 101
     ]
     for sx, sy, tag, col in sensors:
@@ -514,7 +538,7 @@ def make_07_05(root: Path) -> None:
         ax.add_patch(circ)
         ax.text(sx, sy, tag, fontsize=6.2, fontweight="bold", color="#FFFFFF", ha="center", va="center", zorder=10)
 
-    for axx, tag in [(3.9, "S-16"), (11.7, "S-17")]:
+    for axx, tag in [(3.9, "S-16"), (11.35, "S-17")]:
         tri = Polygon([[axx - 0.42, 0.80], [axx + 0.42, 0.80], [axx, 1.48]], facecolor="#5F3DC4", edgecolor="#FFFFFF", lw=1.0, zorder=9)
         ax.add_patch(tri)
         ax.text(axx, 1.02, tag, fontsize=5.6, fontweight="bold", color="#FFFFFF", ha="center", va="center", zorder=10)
@@ -525,7 +549,7 @@ def make_07_05(root: Path) -> None:
         [
             ("S-01…S-06", "#2B8A3E", "СМК дверей: ВХ-01/02, ЭВ-01, Д-101/105/109"),
             ("S-07…S-10", "#1864AB", "СМК окон: О-101, О-102, О-103, О-108 (4 шт.)"),
-            ("S-11…S-14", "#D9480F", "ИК: 107, 105, 106, 109 (+ датчик t°/дыма)"),
+            ("S-11…S-14", "#D9480F", "ИК: 107, 105, 106 (3 шт.) + t°/дым 109 (1 шт.)"),
             ("S-15 (КТС)", "#C92A2A", "Тревожная кнопка на месте 101"),
             ("S-16, S-17", "#5F3DC4", "Акустические датчики разбития (юг)"),
             ("ППК-01", "#1F3864", "Панель ОС в 109 + АКБ 24 ч + пульт в 101"),
