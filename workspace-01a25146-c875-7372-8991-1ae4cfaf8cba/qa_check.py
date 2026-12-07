@@ -1,4 +1,4 @@
-"""QA-проверка комплекта OIBAS_KORSALOGIC_T1 (этапы 1–9).
+"""QA-проверка комплекта OIBAS_KORSALOGIC_T1 (этапы 1–18).
 
 Запуск:  python qa_check.py
 Проверяет: реестр версий ↔ файлы на диске, версии внутри docx, сквозные коды,
@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent / 'OIBAS_KORSALOGIC_T1'
-REG = ROOT / '00_Управление' / '00-09_Реестр_версий_v1.14.xlsx'
+REG = ROOT / '00_Управление' / '00-09_Реестр_версий_v1.15.xlsx'
 
 problems: list[str] = []
 notes: list[str] = []
